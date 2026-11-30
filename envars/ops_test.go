@@ -91,6 +91,32 @@ func TestOpsApplyRevert(t *testing.T) {
 	assert.Equal(t, original, actual)
 }
 
+func TestOpsPreserveLiteralDollarsInExistingValues(t *testing.T) {
+	ops := map[string]Op{
+		"Append":  &Append{Name: "LIST", Value: "/extra"},
+		"Prepend": &Prepend{Name: "LIST", Value: "/extra"},
+		"Prefix":  &Prefix{Name: "LIST", Prefix: "/extra:"},
+		"Set":     &Set{Name: "LIST", Value: "/extra"},
+		"Unset":   &Unset{Name: "LIST"},
+	}
+	expected := map[string]string{
+		"Append":  "/home/me/cost$USD:/extra",
+		"Prepend": "/extra:/home/me/cost$USD",
+		"Prefix":  "/extra:/home/me/cost$USD",
+		"Set":     "/extra",
+		"Unset":   "",
+	}
+	for name, op := range ops {
+		t.Run(name, func(t *testing.T) {
+			original := Envars{"LIST": "/home/me/cost$USD", "USD": "changed"}
+			applied := original.Apply("", Ops{op}).Combined()
+			assert.Equal(t, expected[name], applied["LIST"])
+			reverted := applied.Revert("", Ops{op}).Combined()
+			assert.Equal(t, original, reverted)
+		})
+	}
+}
+
 func TestTransform(t *testing.T) {
 	tr := transform("", Envars{
 		"PATH": "/bin",
