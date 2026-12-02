@@ -70,6 +70,13 @@ func (t *Transform) set(key, value string) {
 	t.dest[key] = t.expand(value)
 }
 
+// Set a key to an already expanded value, such as one read from the environment.
+//
+// Any "$" in the value is preserved.
+func (t *Transform) setLiteral(key, value string) {
+	t.dest[key] = value
+}
+
 // Unset a key.
 func (t *Transform) unset(key string) {
 	t.dest[key] = ""
