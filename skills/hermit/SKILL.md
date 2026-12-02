@@ -1,6 +1,6 @@
 ---
 name: hermit
-description: Use when working in repositories that contain ./bin/activate-hermit. Covers detecting Hermit environments with that definitive check, activating Hermit before running commands, preferring Hermit-managed tools over global tools, and managing packages and environment variables with Hermit commands.
+description: Read FIRST, before running any shell command in a repository that contains ./bin/activate-hermit, including git commit and push, whose hooks run Hermit-managed tools. Do not skip it because a task is small or a command does not look like project tooling. Covers activating Hermit in every command, preferring Hermit-managed tools over global tools, and managing packages and environment variables with Hermit commands.
 ---
 
 # Hermit
@@ -29,6 +29,11 @@ Hermit environment in the same shell invocation as the command:
 ```sh
 eval "$(./bin/hermit env --activate)" && go test ./...
 ```
+
+Each agent tool call runs in a fresh shell, so activation does not carry over
+between calls. Prefix every command with the activation step, not just the
+first one. This includes Git commands such as `git commit` and `git push`,
+because Git hooks often run Hermit-managed tools.
 
 For interactive POSIX shells, source the activation script:
 
