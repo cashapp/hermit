@@ -512,7 +512,14 @@ func extractPackageTarball(b *ui.Task, r io.Reader, dest string, strip int) erro
 
 		case (hdr.Typeflag == tar.TypeLink || hdr.Typeflag == tar.TypeGNULongLink) && hdr.Linkname != "":
 			// Convert hard links into symlinks so we don't have to track inodes later on during relocation.
-			src := filepath.Join(dest, hdr.Linkname) //nolint: gosec
+			// The link target is an archive path too, so strip it like hdr.Name.
+			src, err := makeDestPath(dest, hdr.Linkname, strip)
+			if err != nil {
+				return err
+			}
+			if src == "" {
+				continue
+			}
 			rp, err := filepath.Rel(filepath.Dir(destFile), src)
 			if err != nil {
 				return errors.WithStack(err)
