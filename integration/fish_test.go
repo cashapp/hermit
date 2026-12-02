@@ -148,3 +148,27 @@ printf '%s' "$TOOL_HOME" > deactivated-TOOL_HOME.txt
 	assert.True(t, strings.HasPrefix(read("deactivated-PATH.txt"), "/rvm/bin:"), "%s", read("deactivated-PATH.txt"))
 	assert.Equal(t, "/rvm/tool", read("deactivated-TOOL_HOME.txt"))
 }
+
+func TestFishBootstrapKeepsCallerBinDir(t *testing.T) {
+	fish, dir, environ := initFishEnv(t)
+
+	cmd := exec.Command(fish, "--no-config", "-i", "-c", `
+set -gx BIN_DIR caller-value
+source bin/activate-hermit.fish >/dev/null
+echo PRESERVED=$BIN_DIR > result.txt
+set -e BIN_DIR
+source bin/activate-hermit.fish >/dev/null
+if set -q BIN_DIR
+  echo LEAK=yes >> result.txt
+else
+  echo LEAK=no >> result.txt
+end
+`)
+	cmd.Dir = dir
+	cmd.Env = environ
+	output, err := cmd.CombinedOutput()
+	assert.NoError(t, err, "%s", output)
+	result, err := os.ReadFile(filepath.Join(dir, "result.txt"))
+	assert.NoError(t, err)
+	assert.Equal(t, "PRESERVED=caller-value\nLEAK=no\n", string(result))
+}
