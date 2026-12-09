@@ -194,15 +194,17 @@ func (e *Append) String() string {
 func (e *Append) Envar() string { return e.Name }
 func (e *Append) Apply(transform *Transform) {
 	value, _ := transform.get(e.Name)
-	out := splitAndDrop(value, e.Value)
-	out = append(out, e.Value)
-	transform.set(e.Name, strings.Join(out, ":"))
+	appended := transform.expand(e.Value)
+	out := splitAndDrop(value, appended)
+	out = append(out, appended)
+	transform.setLiteral(e.Name, strings.Join(out, ":"))
 }
 
 func (e *Append) Revert(transform *Transform) {
 	value, _ := transform.get(e.Name)
-	out := splitAndDrop(value, e.Value)
-	transform.set(e.Name, strings.Join(out, ":"))
+	appended := transform.expand(e.Value)
+	out := splitAndDrop(value, appended)
+	transform.setLiteral(e.Name, strings.Join(out, ":"))
 }
 
 // Prepend ensures an element exists at the beginning of a colon separated list.
@@ -221,13 +223,13 @@ func (e *Prepend) Apply(transform *Transform) {
 	prepend := transform.expand(e.Value)
 	out := splitAndDrop(value, prepend)
 	out = append([]string{prepend}, out...)
-	transform.set(e.Name, strings.Join(out, ":"))
+	transform.setLiteral(e.Name, strings.Join(out, ":"))
 }
 func (e *Prepend) Revert(transform *Transform) {
 	value, _ := transform.get(e.Name)
 	prepend := transform.expand(e.Value)
 	out := splitAndDrop(value, prepend)
-	transform.set(e.Name, strings.Join(out, ":"))
+	transform.setLiteral(e.Name, strings.Join(out, ":"))
 }
 
 // Prefix ensures the environment variable has the given prefix.
@@ -244,13 +246,13 @@ func (p *Prefix) Envar() string { return p.Name }
 func (p *Prefix) Apply(transform *Transform) {
 	prefix := transform.expand(p.Prefix)
 	if value, ok := transform.get(p.Name); ok && !strings.HasPrefix(value, prefix) {
-		transform.set(p.Name, prefix+value)
+		transform.setLiteral(p.Name, prefix+value)
 	}
 }
 func (p *Prefix) Revert(transform *Transform) {
 	prefix := transform.expand(p.Prefix)
 	if value, ok := transform.get(p.Name); ok && strings.HasPrefix(value, prefix) {
-		transform.set(p.Name, strings.TrimPrefix(value, prefix))
+		transform.setLiteral(p.Name, strings.TrimPrefix(value, prefix))
 	}
 }
 
@@ -267,7 +269,7 @@ func (e *Set) Apply(transform *Transform) {
 	if value, ok := transform.get(e.Name); ok {
 		old := makeRevertKey(transform, e)
 		if _, keep := transform.get(old); !keep {
-			transform.set(old, value)
+			transform.setLiteral(old, value)
 		}
 	}
 	transform.set(e.Name, e.Value)
@@ -281,7 +283,7 @@ func (e *Set) Revert(transform *Transform) {
 	}
 	transform.unset(e.Name)
 	if value, ok := transform.get(old); ok {
-		transform.set(e.Name, value)
+		transform.setLiteral(e.Name, value)
 		transform.unset(old)
 	}
 }
@@ -297,7 +299,7 @@ func (e *Unset) Envar() string  { return e.Name }
 func (e *Unset) Apply(transform *Transform) {
 	if value, ok := transform.get(e.Name); ok {
 		old := makeRevertKey(transform, e)
-		transform.set(old, value)
+		transform.setLiteral(old, value)
 	}
 	transform.unset(e.Name)
 }
@@ -310,7 +312,7 @@ func (e *Unset) Revert(transform *Transform) {
 	}
 	transform.unset(e.Name)
 	if value, ok := transform.get(old); ok {
-		transform.set(e.Name, value)
+		transform.setLiteral(e.Name, value)
 		transform.unset(old)
 	}
 }

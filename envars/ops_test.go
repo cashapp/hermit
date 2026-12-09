@@ -42,6 +42,10 @@ func TestOpApplyRevert(t *testing.T) {
 			Envars{"GOBIN": "/go/bin", "PATH": "/bin"},
 			&Prepend{Name: "PATH", Value: "${GOBIN}"},
 			Envars{"GOBIN": "/go/bin", "PATH": "/go/bin:/bin"}},
+		{"AppendWithVariableSuffix",
+			Envars{"SDKROOT": "/opt/sdk", "PATH": "/bin"},
+			&Append{Name: "PATH", Value: "${SDKROOT}/bin"},
+			Envars{"SDKROOT": "/opt/sdk", "PATH": "/bin:/opt/sdk/bin"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -85,6 +89,32 @@ func TestOpsApplyRevert(t *testing.T) {
 	assert.Equal(t, expected, actual)
 	actual = actual.Revert("", ops).Combined()
 	assert.Equal(t, original, actual)
+}
+
+func TestOpsPreserveLiteralDollarsInExistingValues(t *testing.T) {
+	ops := map[string]Op{
+		"Append":  &Append{Name: "LIST", Value: "/extra"},
+		"Prepend": &Prepend{Name: "LIST", Value: "/extra"},
+		"Prefix":  &Prefix{Name: "LIST", Prefix: "/extra:"},
+		"Set":     &Set{Name: "LIST", Value: "/extra"},
+		"Unset":   &Unset{Name: "LIST"},
+	}
+	expected := map[string]string{
+		"Append":  "/home/me/cost$USD:/extra",
+		"Prepend": "/extra:/home/me/cost$USD",
+		"Prefix":  "/extra:/home/me/cost$USD",
+		"Set":     "/extra",
+		"Unset":   "",
+	}
+	for name, op := range ops {
+		t.Run(name, func(t *testing.T) {
+			original := Envars{"LIST": "/home/me/cost$USD", "USD": "changed"}
+			applied := original.Apply("", Ops{op}).Combined()
+			assert.Equal(t, expected[name], applied["LIST"])
+			reverted := applied.Revert("", Ops{op}).Combined()
+			assert.Equal(t, original, reverted)
+		})
+	}
 }
 
 func TestTransform(t *testing.T) {
@@ -133,4 +163,15 @@ func TestEncodeDecodeOps(t *testing.T) {
 	expected, err := UnmarshalOps(data)
 	assert.NoError(t, err)
 	assert.Equal(t, repr.String(expected, repr.Indent("  ")), repr.String(actual, repr.Indent("  ")))
+}
+
+func TestAppendVariableIdempotentAndReverts(t *testing.T) {
+	base := Envars{"PATH": "/usr/bin", "SDKROOT": "/opt/sdk"}
+	ops := Infer([]string{"PATH=${PATH}:${SDKROOT}/bin"})
+	once := base.Apply("/project", ops).Combined()
+	assert.Equal(t, "/usr/bin:/opt/sdk/bin", once["PATH"])
+	twice := once.Apply("/project", ops).Combined()
+	assert.Equal(t, "/usr/bin:/opt/sdk/bin", twice["PATH"])
+	reverted := once.Revert("/project", ops).Combined()
+	assert.Equal(t, base, reverted)
 }

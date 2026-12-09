@@ -18,7 +18,9 @@ lint:
 
 # Run tests
 test:
-    go test ./...
+    # Git hooks export repo-local variables such as GIT_DIR. Tests that run git
+    # in temporary repos would otherwise operate on this repository instead.
+    env $(git rev-parse --local-env-vars | sed 's/^/-u /') go test ./...
 
 # Run integration tests
 test-integration:
