@@ -125,18 +125,28 @@ func (s *gitSource) ETag(b *ui.Task) (etag string, err error) {
 	if tag == "" {
 		tag = "HEAD"
 	}
-	args := append(redact.Args(util.GitArgs("ls-remote", "--")...), repo, redact.Plain(tag))
+	// For an annotated tag ls-remote reports the tag object, and the commit it
+	// points to only under "<ref>^{}". Checkouts record the commit, so ask for
+	// both.
+	args := append(redact.Args(util.GitArgs("ls-remote", "--")...), repo, redact.Plain(tag), redact.Plain(tag+"^{}"))
 	bts, err := s.runner.CaptureInDir(b, "", args...)
 	if err != nil {
 		return "", errors.Wrap(err, s.URL.String())
 	}
 	str := string(bts)
-	parts := strings.Split(str, "\t")
-	if len(parts) != 2 {
+	lines := strings.Split(strings.TrimSpace(str), "\n")
+	sha, ref, ok := strings.Cut(lines[0], "\t")
+	if ok && len(lines) == 2 {
+		peeled, peeledRef, _ := strings.Cut(lines[1], "\t")
+		if peeledRef == ref+"^{}" {
+			return peeled, nil
+		}
+	}
+	if !ok || len(lines) != 1 {
 		return "", errors.Errorf("invalid HEAD: %s", str)
 	}
 
-	return parts[0], nil
+	return sha, nil
 }
 
 func (s *gitSource) Validate() error {
