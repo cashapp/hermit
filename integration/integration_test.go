@@ -142,6 +142,25 @@ EOF
 		},
 
 		{
+			name: "ActivationKeepsCallerBinDir",
+			script: `
+                hermit init --no-git .
+                export BIN_DIR=caller-value
+                . bin/activate-hermit > /dev/null
+                assert test "$BIN_DIR" = caller-value
+                assert test -z "${_hermit_bindir+x}"
+                case "$(declare -p BIN_DIR 2>/dev/null || typeset -p BIN_DIR)" in
+                  *"declare -x"*|export*) ;;
+                  *) hermit-send 'error: BIN_DIR lost its export attribute'; exit 1 ;;
+                esac
+                deactivate-hermit
+                unset BIN_DIR
+                . bin/activate-hermit > /dev/null
+                assert test -z "${BIN_DIR+x}"
+                assert test -z "${_hermit_bindir+x}"
+            `,
+		},
+		{
 			name: "ContentOnlyPackageInstallsOnActivation",
 			script: `
                 hermit init --no-git --sources env:///packages .
