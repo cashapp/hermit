@@ -665,3 +665,40 @@ func TestStripBypassRegularFile(t *testing.T) {
 	got, _ := os.ReadFile(canary)
 	assert.Equal(t, "ORIGINAL", string(got), "canary outside dest must not be modified")
 }
+
+// TestHardLinkWithStrip checks that a hard link's target is stripped the same
+// way as its name, so the link resolves to the extracted file.
+func TestHardLinkWithStrip(t *testing.T) {
+	tmpDir := t.TempDir()
+	dest := filepath.Join(tmpDir, "extracted")
+
+	tarball := filepath.Join(tmpDir, "hardlink.tar.gz")
+	f, err := os.Create(tarball)
+	assert.NoError(t, err)
+	gw := gzip.NewWriter(f)
+	tw := tar.NewWriter(gw)
+	assert.NoError(t, tw.WriteHeader(&tar.Header{
+		Name: "pkg/bin/a", Typeflag: tar.TypeReg, Mode: 0700, Size: int64(len("hello")),
+	}))
+	_, err = tw.Write([]byte("hello"))
+	assert.NoError(t, err)
+	assert.NoError(t, tw.WriteHeader(&tar.Header{
+		Name: "pkg/bin/b", Typeflag: tar.TypeLink, Linkname: "pkg/bin/a", Mode: 0700,
+	}))
+	assert.NoError(t, tw.Close())
+	assert.NoError(t, gw.Close())
+	assert.NoError(t, f.Close())
+
+	p, _ := ui.NewForTesting()
+	t.Cleanup(func() { _ = makeWritable(tmpDir) })
+	_, err = Extract(
+		p.Task("extract"),
+		tarball,
+		&manifest.Package{Dest: dest, Source: "hardlink.tar.gz", Strip: 1},
+	)
+	assert.NoError(t, err)
+
+	got, err := os.ReadFile(filepath.Join(dest, "bin", "b"))
+	assert.NoError(t, err)
+	assert.Equal(t, "hello", string(got))
+}
