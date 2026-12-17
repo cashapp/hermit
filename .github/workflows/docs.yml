@@ -12,7 +12,7 @@ jobs:
         with:
           submodules: true
       - name: Init Hermit
-        uses: cashapp/activate-hermit@8b06fc4d5d6244e2dda86b9fedcfd10510f03483 # v1.1.6
+        uses: cashapp/activate-hermit@v1.1.6
       - name: Init Python Virtual Environment
         run: |
           python -mvenv .venv
