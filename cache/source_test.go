@@ -367,3 +367,37 @@ func TestGitCommitSourceDoesNotLeakURLCredentials(t *testing.T) {
 	assert.NotContains(t, err.Error(), "sekret")
 	assert.NotContains(t, buf.String(), "sekret")
 }
+
+// An installed channel records the checked out commit, so ETag must report the
+// commit too, not the tag object of an annotated tag.
+func TestGitSourceETagMatchesDownloadForTags(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git command not found")
+	}
+
+	repoDir := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		args = append([]string{"-C", repoDir, "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"}, args...)
+		out, err := exec.Command("git", args...).CombinedOutput()
+		assert.NoError(t, err, string(out))
+	}
+	git("init")
+	git("commit", "--allow-empty", "-m", "initial")
+	git("tag", "lightweight")
+	git("tag", "-a", "annotated", "-m", "annotated")
+
+	logger, _ := ui.NewForTesting()
+	task := logger.Task("test")
+	for _, tag := range []string{"lightweight", "annotated"} {
+		t.Run(tag, func(t *testing.T) {
+			src := &gitSource{URL: redact.URL("file://" + repoDir + "#" + tag), runner: &util.RealCommandRunner{}}
+			_, installed, _, err := src.Download(task, &Cache{root: t.TempDir()}, "test")
+			assert.NoError(t, err)
+
+			etag, err := src.ETag(task)
+			assert.NoError(t, err)
+			assert.Equal(t, installed, etag)
+		})
+	}
+}
