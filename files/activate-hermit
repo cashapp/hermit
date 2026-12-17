@@ -9,13 +9,18 @@ if [ "${BASH_SOURCE-}" = "$0" ]; then
   exit 33
 fi
 
-BIN_DIR="$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")"
-if "${BIN_DIR}/hermit" noop > /dev/null; then
-  eval "$("${BIN_DIR}/hermit" activate "${BIN_DIR}/..")"
+# _hermit_bindir is private so sourcing does not overwrite the caller's BIN_DIR.
+# Unset it inside eval: the activation script may return and skip later lines.
+_hermit_bindir="$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")"
+if "${_hermit_bindir}/hermit" noop > /dev/null; then
+  eval "unset _hermit_bindir
+$("${_hermit_bindir}/hermit" activate "${_hermit_bindir}/..")"
 
   if [ -n "${BASH-}" ] || [ -n "${ZSH_VERSION-}" ]; then
-      hash -r 2>/dev/null
-    fi
+    hash -r 2>/dev/null
+  fi
 
-    echo "Hermit environment $("${HERMIT_ENV}"/bin/hermit env HERMIT_ENV) activated"
+  echo "Hermit environment $("${HERMIT_ENV}"/bin/hermit env HERMIT_ENV) activated"
+else
+  unset _hermit_bindir
 fi
