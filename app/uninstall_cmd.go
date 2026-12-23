@@ -21,6 +21,15 @@ func (u *uninstallCmd) Run(l *ui.UI, env *hermit.Env) error {
 	if err != nil {
 		return errors.WithStack(err)
 	}
+	refs, err := env.ListInstalledReferences()
+	if err != nil {
+		return errors.WithStack(err)
+	}
+	// ListInstalled omits packages that no longer resolve to a manifest. Add every installed
+	// reference after the resolved packages, so that those can still be unlinked.
+	for _, ref := range refs {
+		installed = append(installed, &manifest.Package{Reference: ref})
+	}
 	w := l.WriterAt(ui.LevelInfo)
 	defer w.Sync() //nolint
 	changes := shell.NewChanges(envars.Parse(os.Environ()))
