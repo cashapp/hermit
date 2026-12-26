@@ -482,6 +482,7 @@ func newPackage(manifest *AnnotatedManifest, config Config, selector Selector) (
 	}
 
 	vars := map[string]string{}
+	var manpages []string
 	layerEnvars := make([]envars.Envars, 0, len(layers))
 	for _, layer := range layers {
 		if len(layer.Env) > 0 {
@@ -517,6 +518,7 @@ func newPackage(manifest *AnnotatedManifest, config Config, selector Selector) (
 		if len(layer.Apps) != 0 {
 			p.Apps = append(p.Apps, layer.Apps...)
 		}
+		manpages = append(manpages, layer.Manpages...)
 		if len(layer.Binaries) != 0 {
 			p.Binaries = append(p.Binaries, layer.Binaries...)
 		}
@@ -552,7 +554,7 @@ func newPackage(manifest *AnnotatedManifest, config Config, selector Selector) (
 	}
 	source, unsupportedPlatform := layers.source()
 	p.Source = source
-	if len(p.Binaries) == 0 && len(p.Apps) == 0 && triggerActions == 0 && len(layerEnvars) == 0 {
+	if len(p.Binaries) == 0 && len(p.Apps) == 0 && len(manpages) == 0 && triggerActions == 0 && len(layerEnvars) == 0 {
 		return p, errors.Wrapf(ErrNoBinaries, "%s: %s", manifest.Path, found)
 	}
 	if unsupportedPlatform {
@@ -639,6 +641,11 @@ func newPackage(manifest *AnnotatedManifest, config Config, selector Selector) (
 	p.Strip = layers.field("Strip", 0).(int) //nolint
 	p.Dest = envars.Expand(p.Dest, mapping)
 	p.Root = envars.Expand(p.Root, mapping)
+	// Prepend in reverse so the first directory listed takes precedence.
+	for i := len(manpages) - 1; i >= 0; i-- {
+		dir := path.Join(p.Root, envars.Expand(manpages[i], mapping))
+		p.Env = append(p.Env, &envars.Prepend{Name: "MANPATH", Value: dir})
+	}
 	p.Test = envars.Expand(p.Test, mapping)
 	for i, bin := range p.Binaries {
 		p.Binaries[i] = envars.Expand(bin, mapping)

@@ -30,6 +30,7 @@ type Layer struct {
 	Pos          hcl.Position      `hcl:"-"`
 	Arch         string            `hcl:"arch,optional" help:"CPU architecture to match (amd64, 386, arm, etc.)."`
 	Binaries     []string          `hcl:"binaries,optional" help:"Relative glob from $root to individual terminal binaries."`
+	Manpages     []string          `hcl:"manpages,optional" help:"Directories relative to $root to prepend to MANPATH."`
 	Apps         []string          `hcl:"apps,optional" help:"Relative paths to Mac .app packages to install."`
 	Rename       map[string]string `hcl:"rename,optional" help:"Rename files after unpacking to ${root}."`
 	Requires     []string          `hcl:"requires,optional" help:"Packages this one requires."`

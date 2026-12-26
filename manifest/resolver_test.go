@@ -445,6 +445,29 @@ func TestResolver_Resolve(t *testing.T) {
 			).
 			Result(),
 	}, {
+		name: "Manpage directories from multiple layers extend MANPATH in declaration order",
+		files: map[string]string{
+			"manuals.hcl": `
+				description = ""
+				manpages = ["share/man"]
+				version "1.0.0" {
+				  source = "www.example.com"
+				  manpages = ["docs/${version}/man"]
+				}
+			`,
+		},
+		reference: "manuals",
+		wantPkg: manifesttest.NewPkgBuilder(config.State+"/pkg/manuals-1.0.0").
+			WithName("manuals").
+			WithBinaries().
+			WithVersion("1.0.0").
+			WithEnvOps(
+				&envars.Prepend{Name: "MANPATH", Value: config.State + "/pkg/manuals-1.0.0/docs/1.0.0/man"},
+				&envars.Prepend{Name: "MANPATH", Value: config.State + "/pkg/manuals-1.0.0/share/man"},
+			).
+			WithSource("www.example.com").
+			Result(),
+	}, {
 		name: "Env-only package resolves",
 		files: map[string]string{
 			"envonly.hcl": `
