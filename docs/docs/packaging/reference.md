@@ -80,6 +80,19 @@ platform linux amd64 glibc_2_28 {
 Hermit detects the glibc version with `getconf GNU_LIBC_VERSION`. Versions of
 Hermit without glibc support ignore blocks with glibc labels.
 
+## Manual pages
+
+Use `manpages` to add directories containing manual sections such as `man1` and
+`man5`. For example, if a package installs `share/man/man1/tool.1`, declare the
+parent of `man1`.
+
+```terraform
+manpages = ["share/man"]
+```
+
+Hermit resolves each directory relative to the package root and prepends it
+to `MANPATH` in the order listed. Existing entries follow the package directories.
+
 ## Sources
 
 A manifest source is a location where a set of manifests are stored. Hermit

@@ -28,6 +28,7 @@ Used by: [&lt;manifest>](../manifest#blocks)
 | `dont-extract` | `boolean?` | Don&#39;t extract the package source, just copy it into the installation directory. |
 | `env` | `{string: string}?` | Environment variables to export. |
 | `files` | `{string: string}?` | Files to load strings from to be used in the manifest. |
+| `manpages` | `[string]?` | Directories relative to $root to prepend to MANPATH. |
 | `mirrors` | `[string]?` | Mirrors to use if the primary source is unavailable. |
 | `mutable` | `boolean?` | Package will not be made read-only. |
 | `provides` | `[string]?` | This package provides the given virtual packages. |
