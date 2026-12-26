@@ -21,10 +21,14 @@ restore_hermit_env() {
   . "${env}/bin/activate-hermit"
 }
 
+# Save $? first and set it again last, so the rest of PROMPT_COMMAND sees the
+# status of the user's last command. "&& :" keeps that status from triggering
+# set -e or an ERR trap. The first entry has to be a plain command, because
+# bash-preexec takes a first command that it cannot find here for user input.
 if test -n "${PROMPT_COMMAND+_}"; then
-  PROMPT_COMMAND="restore_hermit_env; change_hermit_env; $PROMPT_COMMAND"
+  PROMPT_COMMAND="_HERMIT_STATUS=\$?; restore_hermit_env; change_hermit_env; (builtin exit \$_HERMIT_STATUS) && :; $PROMPT_COMMAND"
 else
-  PROMPT_COMMAND="restore_hermit_env; change_hermit_env"
+  PROMPT_COMMAND="_HERMIT_STATUS=\$?; restore_hermit_env; change_hermit_env; (builtin exit \$_HERMIT_STATUS) && :"
 fi
 
 complete -o nospace -C "${HERMIT_ROOT_BIN:-"$HOME/bin/hermit"} noop" hermit

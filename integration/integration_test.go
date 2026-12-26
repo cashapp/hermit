@@ -1482,6 +1482,34 @@ EOF
 			`,
 		},
 		{
+			// Hermit's hooks run first in PROMPT_COMMAND, so they must not hide
+			// the status of the last command from the user's own prompt command.
+			name:         "BashPromptCommandSeesLastExitStatus",
+			preparations: prep{fixture("testenv1")},
+			script: `
+				if [ -n "${ZSH_VERSION-}" ]; then exit 0; fi
+
+				PROMPT_COMMAND='prompt_status=$?'
+				. bin/activate-hermit
+				(exit 7) || eval "$PROMPT_COMMAND"
+				assert test "$prompt_status" = 7
+				# The status also survives a refresh of the environment.
+				export HERMIT_BIN_CHANGE=0
+				(exit 8) || eval "$PROMPT_COMMAND"
+				assert test "$HERMIT_BIN_CHANGE" != 0
+				assert test "$prompt_status" = 8
+				true
+				eval "$PROMPT_COMMAND"
+				assert test "$prompt_status" = 0
+				deactivate-hermit
+				assert test "$PROMPT_COMMAND" = 'prompt_status=$?'
+
+				eval "$(hermit shell-hooks --print --bash)"
+				(exit 9) || eval "$PROMPT_COMMAND"
+				assert test "$prompt_status" = 9
+			`,
+		},
+		{
 			name:         "CleanPackagesDoesNotChmodSymlinkTargets",
 			preparations: prep{fixture("testenv1"), activate(".")},
 			script: `

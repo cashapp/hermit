@@ -94,11 +94,15 @@ update_hermit_env() {
 }
 
 {{- if .Bash }}
+# Save $? first and set it again last, so the rest of PROMPT_COMMAND sees the
+# status of the user's last command. "&& :" keeps that status from triggering
+# set -e or an ERR trap. The first entry has to be a plain command, because
+# bash-preexec takes a first command that it cannot find here for user input.
 if test -n "${PROMPT_COMMAND+_}"; then
   _HERMIT_OLD_PROMPT_COMMAND="${PROMPT_COMMAND}"
-  PROMPT_COMMAND="update_hermit_env; $PROMPT_COMMAND"
+  PROMPT_COMMAND="_HERMIT_STATUS=\$?; update_hermit_env; (builtin exit \$_HERMIT_STATUS) && :; $PROMPT_COMMAND"
 else
-  PROMPT_COMMAND="update_hermit_env"
+  PROMPT_COMMAND="_HERMIT_STATUS=\$?; update_hermit_env; (builtin exit \$_HERMIT_STATUS) && :"
 fi
 {{- end}}
 
